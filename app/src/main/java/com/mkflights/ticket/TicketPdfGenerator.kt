@@ -67,13 +67,27 @@ object TicketPdfGenerator {
         }
         canvas.drawRect(logoRect, boxStroke)
 
-        val logoMkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_RED
+        val logoTop = data.logoTopText.trim()
+        val logoMkPaintDark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_NAVY
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             textSize = 18.5f
-            textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(data.logoTopText, logoRect.centerX(), 71f, logoMkPaint)
+        val logoMkPaintRed = Paint(logoMkPaintDark).apply {
+            color = COLOR_RED
+        }
+        if (logoTop.length >= 2) {
+            val firstChar = logoTop.substring(0, 1)
+            val restChars = logoTop.substring(1)
+            val w1 = logoMkPaintDark.measureText(firstChar)
+            val w2 = logoMkPaintRed.measureText(restChars)
+            val startX = logoRect.centerX() - (w1 + w2) / 2f
+            canvas.drawText(firstChar, startX, 71f, logoMkPaintDark)
+            canvas.drawText(restChars, startX + w1, 71f, logoMkPaintRed)
+        } else {
+            logoMkPaintRed.textAlign = Paint.Align.CENTER
+            canvas.drawText(logoTop, logoRect.centerX(), 71f, logoMkPaintRed)
+        }
 
         val spacedLogoBottom = data.logoBottomText.trim().toCharArray().joinToString(" ")
         val logoFlightsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -408,6 +422,12 @@ object TicketPdfGenerator {
     }
 
     private fun drawFooter(canvas: Canvas, data: TicketData) {
+        val footerDivider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_BORDER_LIGHT
+            strokeWidth = 0.8f
+        }
+        canvas.drawLine(MARGIN_LEFT, 786f, MARGIN_RIGHT, 786f, footerDivider)
+
         val footerPaintLeft = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_GRAY_MUTED
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
