@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy_primary">#0F172A</color>
+    <color name="navy_dark">#090D16</color>
+    <color name="navy_surface">#1E293B</color>
+    <color name="crimson_red">#C41E22</color>
+    <color name="crimson_dark">#991B1B</color>
+    <color name="gold_accent">#D4AF37</color>
+    <color name="bg_luxury">#F1F5F9</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#475569</color>
+    <color name="border_subtle">#CBD5E1</color>
+    <color name="green_accent">#059669</color>
+    <color name="green_soft">#ECFDF5</color>
+    <color name="blue_accent">#2563EB</color>
+    <color name="blue_soft">#EFF6FF</color>
+</resources>
