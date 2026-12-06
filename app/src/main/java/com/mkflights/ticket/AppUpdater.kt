@@ -22,8 +22,8 @@ import kotlin.concurrent.thread
 
 object AppUpdater {
 
-    private const val GITHUB_OWNER = "AMK500"
-    private const val GITHUB_REPO = "MK-FLIGHTS"
+    const val GITHUB_OWNER = "AMK500"
+    const val GITHUB_REPO = "MK-FLIGHTS"
     private const val LATEST_RELEASE_API =
         "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
 
@@ -32,10 +32,18 @@ object AppUpdater {
     data class ReleaseInfo(
         val versionName: String,
         val releaseNotes: String,
-        val apkDownloadUrl: String
+        val apkDownloadUrl: String,
+        val publishedAt: String
     )
 
-    fun checkForUpdates(activity: Activity, silentIfUpToDate: Boolean) {
+    sealed class CheckResult {
+        data class UpdateAvailable(val release: ReleaseInfo) : CheckResult()
+        data class UpToDate(val latestVersion: String, val releaseNotes: String) : CheckResult()
+        data class NoReleasesYet(val message: String) : CheckResult()
+        data class Error(val message: String) : CheckResult()
+    }
+
+    fun fetchLatestRelease(callback: (CheckResult) -> Unit) {
         thread {
             try {
                 val url = URL(LATEST_RELEASE_API)
@@ -48,15 +56,15 @@ object AppUpdater {
                 }
 
                 val code = conn.responseCode
+                if (code == 404) {
+                    mainHandler.post {
+                        callback(CheckResult.NoReleasesYet("لا توجد إصدارات منشورة بعد على GitHub Releases."))
+                    }
+                    return@thread
+                }
                 if (code != 200) {
-                    if (!silentIfUpToDate) {
-                        mainHandler.post {
-                            Toast.makeText(
-                                activity,
-                                "لا توجد تحديثات منشورة حالياً (كود $code)",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                    mainHandler.post {
+                        callback(CheckResult.Error("تعذر الاتصال بـ GitHub (كود $code)"))
                     }
                     return@thread
                 }
@@ -64,7 +72,8 @@ object AppUpdater {
                 val jsonText = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(jsonText)
                 val tag = json.optString("tag_name", "").removePrefix("v").trim()
-                val notes = json.optString("body", "تحديث جديد متاح لتطبيق MK Flights.")
+                val notes = json.optString("body", "").ifBlank { "تحسينات عامة وإصلاحات في الأداء." }
+                val publishedAt = json.optString("published_at", "").take(10)
                 val assets = json.optJSONArray("assets")
 
                 var apkUrl = ""
@@ -79,31 +88,38 @@ object AppUpdater {
                     }
                 }
 
-                if (tag.isNotEmpty() && apkUrl.isNotEmpty() && isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
-                    val info = ReleaseInfo(tag, notes, apkUrl)
-                    mainHandler.post {
-                        if (!activity.isFinishing && !activity.isDestroyed) {
-                            showUpdateDialog(activity, info)
-                        }
-                    }
-                } else if (!silentIfUpToDate) {
-                    mainHandler.post {
-                        Toast.makeText(
-                            activity,
-                            "أنت تستخدم أحدث إصدار (${BuildConfig.VERSION_NAME})",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                val result = if (tag.isNotEmpty() && apkUrl.isNotEmpty() && isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
+                    CheckResult.UpdateAvailable(ReleaseInfo(tag, notes, apkUrl, publishedAt))
+                } else {
+                    CheckResult.UpToDate(tag.ifEmpty { BuildConfig.VERSION_NAME }, notes)
                 }
+
+                mainHandler.post { callback(result) }
             } catch (e: Exception) {
-                if (!silentIfUpToDate) {
-                    mainHandler.post {
-                        Toast.makeText(
-                            activity,
-                            "تعذر التحقق من التحديثات: ${e.localizedMessage}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                mainHandler.post {
+                    callback(CheckResult.Error("تعذر التحقق من التحديثات: ${e.localizedMessage}"))
+                }
+            }
+        }
+    }
+
+    fun checkForUpdates(activity: Activity, silentIfUpToDate: Boolean) {
+        fetchLatestRelease { result ->
+            if (activity.isFinishing || activity.isDestroyed) return@fetchLatestRelease
+            when (result) {
+                is CheckResult.UpdateAvailable -> showUpdateDialog(activity, result.release)
+                is CheckResult.UpToDate -> if (!silentIfUpToDate) {
+                    Toast.makeText(
+                        activity,
+                        "أنت تستخدم أحدث إصدار (${BuildConfig.VERSION_NAME})",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is CheckResult.NoReleasesYet -> if (!silentIfUpToDate) {
+                    Toast.makeText(activity, result.message, Toast.LENGTH_SHORT).show()
+                }
+                is CheckResult.Error -> if (!silentIfUpToDate) {
+                    Toast.makeText(activity, result.message, Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -125,7 +141,7 @@ object AppUpdater {
     private fun showUpdateDialog(activity: Activity, info: ReleaseInfo) {
         MaterialAlertDialogBuilder(activity)
             .setTitle("تحديث جديد متاح (v${info.versionName})")
-            .setMessage(info.releaseNotes.ifBlank { "يتوفر إصدار جديد من تطبيق MK Flights." })
+            .setMessage(info.releaseNotes)
             .setPositiveButton("تحميل وتثبيت") { _, _ ->
                 downloadAndInstallApk(activity, info)
             }
@@ -133,13 +149,13 @@ object AppUpdater {
             .show()
     }
 
-    private fun downloadAndInstallApk(activity: Activity, info: ReleaseInfo) {
+    fun downloadAndInstallApk(activity: Activity, info: ReleaseInfo) {
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_download_progress, null)
         val progressBar = view.findViewById<ProgressBar>(R.id.progressDownload)
         val statusText = view.findViewById<TextView>(R.id.tvDownloadStatus)
 
         val dialog: AlertDialog = MaterialAlertDialogBuilder(activity)
-            .setTitle("جاري تحميل التحديث...")
+            .setTitle("جاري تحميل التحديث v${info.versionName}...")
             .setView(view)
             .setCancelable(false)
             .create()

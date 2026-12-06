@@ -5,6 +5,10 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.mkflights.ticket.databinding.ActivityMainBinding
 import java.io.File
 
@@ -18,6 +22,8 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        applySystemBarInsets()
+
         binding.tvAppVersion.text = "منشئ التذاكر الإلكترونية • v${BuildConfig.VERSION_NAME}"
 
         populateForm(TicketData.sample1(this))
@@ -27,10 +33,23 @@ class MainActivity : AppCompatActivity() {
         AppUpdater.checkForUpdates(this, silentIfUpToDate = true)
     }
 
+    private fun applySystemBarInsets() {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        val headerBaseTop = binding.topHeader.paddingTop
+        val bottomBaseBottom = binding.bottomActionBar.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            binding.topHeader.updatePadding(top = headerBaseTop + bars.top)
+            binding.bottomActionBar.updatePadding(bottom = bottomBaseBottom + maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+    }
+
     private fun setupListeners() {
         binding.btnCheckUpdate.setOnClickListener {
-            Toast.makeText(this, "جاري التحقق من التحديثات...", Toast.LENGTH_SHORT).show()
-            AppUpdater.checkForUpdates(this, silentIfUpToDate = false)
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
 
         binding.btnSample1.setOnClickListener {

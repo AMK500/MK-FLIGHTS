@@ -13,6 +13,10 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.mkflights.ticket.databinding.ActivityPdfPreviewBinding
 import java.io.File
 
@@ -31,6 +35,16 @@ class PdfPreviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityPdfPreviewBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        val topBase = binding.previewTopBar.paddingTop
+        val bottomBase = binding.previewBottomBar.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            binding.previewTopBar.updatePadding(top = topBase + bars.top)
+            binding.previewBottomBar.updatePadding(bottom = bottomBase + bars.bottom)
+            insets
+        }
 
         val path = intent.getStringExtra(EXTRA_PDF_PATH)
         pnr = intent.getStringExtra(EXTRA_PNR) ?: "TICKET"
