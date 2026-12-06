@@ -3,6 +3,8 @@ package com.mkflights.ticket
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -27,10 +29,21 @@ class MainActivity : AppCompatActivity() {
         binding.tvAppVersion.text = "منشئ التذاكر الإلكترونية • v${BuildConfig.VERSION_NAME}"
 
         populateForm(TicketData.sample1(this))
+        enableSelectAllOnFocus(binding.root)
         setupListeners()
 
         // Silent auto-check for GitHub updates on launch
         AppUpdater.checkForUpdates(this, silentIfUpToDate = true)
+    }
+
+    private fun enableSelectAllOnFocus(view: View) {
+        if (view is EditText) {
+            view.setSelectAllOnFocus(true)
+        } else if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                enableSelectAllOnFocus(view.getChildAt(i))
+            }
+        }
     }
 
     private fun applySystemBarInsets() {
@@ -50,16 +63,6 @@ class MainActivity : AppCompatActivity() {
     private fun setupListeners() {
         binding.btnCheckUpdate.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
-        }
-
-        binding.btnSample1.setOnClickListener {
-            populateForm(TicketData.sample1(this))
-            Toast.makeText(this, "تم تعبئة نموذج 1 (SAW → CAI)", Toast.LENGTH_SHORT).show()
-        }
-
-        binding.btnSample2.setOnClickListener {
-            populateForm(TicketData.sample2(this))
-            Toast.makeText(this, "تم تعبئة نموذج 2 (CAI → SAW)", Toast.LENGTH_SHORT).show()
         }
 
         binding.btnClear.setOnClickListener {
