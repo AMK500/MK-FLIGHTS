@@ -2,15 +2,18 @@ package com.mkflights.ticket
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import com.google.android.material.button.MaterialButton
 import com.mkflights.ticket.databinding.ActivityMainBinding
 import java.io.File
 
@@ -89,10 +92,15 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "تمت استعادة التفاصيل الثابتة الافتراضية", Toast.LENGTH_SHORT).show()
         }
 
+        binding.btnAddPassenger.setOnClickListener {
+            val row = addPassengerRow("", "")
+            row.findViewById<EditText>(R.id.etPassengerName).requestFocus()
+        }
+
         binding.btnGeneratePdf.setOnClickListener {
             val data = readForm()
-            if (data.pnr.isBlank() || data.fullName.isBlank()) {
-                Toast.makeText(this, "يرجى إدخال رقم الحجز (PNR) واسم المسافر", Toast.LENGTH_SHORT).show()
+            if (data.pnr.isBlank() || data.passengers.none { it.fullName.isNotBlank() }) {
+                Toast.makeText(this, "يرجى إدخال رقم الحجز (PNR) واسم مسافر واحد على الأقل", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             TicketData.saveFixed(this, data)
@@ -130,8 +138,13 @@ class MainActivity : AppCompatActivity() {
         binding.etDuration.setText(data.duration)
         binding.etStopType.setText(data.stopType)
 
-        binding.etFullName.setText(data.fullName)
-        binding.etPassport.setText(data.passportNumber)
+        binding.passengersContainer.removeAllViews()
+        val initialPassengers = data.passengers.ifEmpty {
+            listOf(PassengerEntry(data.fullName, data.passportNumber))
+        }
+        initialPassengers.forEach { p ->
+            addPassengerRow(p.fullName, p.passportNumber)
+        }
         binding.etETicket.setText(data.eTicketNumber)
         binding.etBookingDate.setText(data.bookingDate)
         binding.etPinCode.setText(data.pinCode)
@@ -168,8 +181,8 @@ class MainActivity : AppCompatActivity() {
         binding.etDepartureTime.setText("")
         binding.etArrivalTime.setText("")
         binding.etDuration.setText("")
-        binding.etFullName.setText("")
-        binding.etPassport.setText("")
+        binding.passengersContainer.removeAllViews()
+        addPassengerRow("", "")
         binding.etETicket.setText("")
         binding.etBookingDate.setText("")
         binding.etPinCode.setText("")
@@ -178,8 +191,58 @@ class MainActivity : AppCompatActivity() {
         binding.etNoticeTime.setText("")
     }
 
+    private fun addPassengerRow(name: String, passport: String): View {
+        val row = LayoutInflater.from(this).inflate(
+            R.layout.item_passenger,
+            binding.passengersContainer,
+            false
+        )
+        val etName = row.findViewById<EditText>(R.id.etPassengerName)
+        val etPassport = row.findViewById<EditText>(R.id.etPassengerPassport)
+        val btnRemove = row.findViewById<MaterialButton>(R.id.btnRemovePassenger)
+
+        etName.setText(name)
+        etPassport.setText(passport)
+        etName.setSelectAllOnFocus(true)
+        etPassport.setSelectAllOnFocus(true)
+
+        btnRemove.setOnClickListener {
+            binding.passengersContainer.removeView(row)
+            refreshPassengerIndices()
+        }
+
+        binding.passengersContainer.addView(row)
+        refreshPassengerIndices()
+        return row
+    }
+
+    private fun refreshPassengerIndices() {
+        val count = binding.passengersContainer.childCount
+        for (i in 0 until count) {
+            val row = binding.passengersContainer.getChildAt(i)
+            row.findViewById<TextView>(R.id.tvPassengerIndex).text = "مسافر ${i + 1}"
+            row.findViewById<MaterialButton>(R.id.btnRemovePassenger).visibility =
+                if (count > 1) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun readPassengers(): List<PassengerEntry> {
+        val list = mutableListOf<PassengerEntry>()
+        for (i in 0 until binding.passengersContainer.childCount) {
+            val row = binding.passengersContainer.getChildAt(i)
+            val name = row.findViewById<EditText>(R.id.etPassengerName).text?.toString().orEmpty().trim()
+            val passport = row.findViewById<EditText>(R.id.etPassengerPassport).text?.toString().orEmpty().trim()
+            if (name.isNotEmpty() || passport.isNotEmpty()) {
+                list.add(PassengerEntry(name, passport))
+            }
+        }
+        return list
+    }
+
     private fun readForm(): TicketData {
         val defaults = TicketData.loadFixedInto(this, TicketData())
+        val passengerList = readPassengers()
+        val firstPassenger = passengerList.firstOrNull()
         return defaults.copy(
             pnr = binding.etPnr.text?.toString().orEmpty(),
             fareClass = binding.etFareClass.text?.toString().orEmpty(),
@@ -194,8 +257,9 @@ class MainActivity : AppCompatActivity() {
             arrivalTime = binding.etArrivalTime.text?.toString().orEmpty(),
             duration = binding.etDuration.text?.toString().orEmpty(),
             stopType = binding.etStopType.text?.toString().orEmpty(),
-            fullName = binding.etFullName.text?.toString().orEmpty(),
-            passportNumber = binding.etPassport.text?.toString().orEmpty(),
+            fullName = firstPassenger?.fullName.orEmpty(),
+            passportNumber = firstPassenger?.passportNumber.orEmpty(),
+            passengers = passengerList,
             eTicketNumber = binding.etETicket.text?.toString().orEmpty(),
             bookingDate = binding.etBookingDate.text?.toString().orEmpty(),
             pinCode = binding.etPinCode.text?.toString().orEmpty(),

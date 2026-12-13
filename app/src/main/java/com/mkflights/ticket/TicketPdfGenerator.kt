@@ -312,13 +312,31 @@ object TicketPdfGenerator {
 
         currentY += headerHeight
 
+        val activePassengers = data.passengers.filter {
+            it.fullName.isNotBlank() || it.passportNumber.isNotBlank()
+        }.ifEmpty {
+            if (data.fullName.isNotBlank() || data.passportNumber.isNotBlank()) {
+                listOf(PassengerEntry(data.fullName, data.passportNumber))
+            } else {
+                emptyList()
+            }
+        }
+
         val rows = buildList {
-            if (data.fullName.isNotBlank()) add(data.labelFullName to data.fullName.trim())
-            if (data.passportNumber.isNotBlank()) add(data.labelPassport to data.passportNumber.trim())
-            if (data.eTicketNumber.isNotBlank()) add(data.labelETicket to data.eTicketNumber.trim())
-            if (data.bookingDate.isNotBlank()) add(data.labelBookingDate to data.bookingDate.trim())
-            if (data.pinCode.isNotBlank()) add(data.labelPinCode to data.pinCode.trim())
-            if (data.baggageAllowance.isNotBlank()) add(data.labelBaggage to data.baggageAllowance.trim())
+            if (activePassengers.size == 1) {
+                val p = activePassengers.first()
+                if (p.fullName.isNotBlank()) add(Triple(data.labelFullName, p.fullName.trim(), ""))
+                if (p.passportNumber.isNotBlank()) add(Triple(data.labelPassport, p.passportNumber.trim(), ""))
+            } else {
+                activePassengers.forEachIndexed { idx, p ->
+                    val label = "PASSENGER ${idx + 1}"
+                    add(Triple(label, p.fullName.trim(), p.passportNumber.trim()))
+                }
+            }
+            if (data.eTicketNumber.isNotBlank()) add(Triple(data.labelETicket, data.eTicketNumber.trim(), ""))
+            if (data.bookingDate.isNotBlank()) add(Triple(data.labelBookingDate, data.bookingDate.trim(), ""))
+            if (data.pinCode.isNotBlank()) add(Triple(data.labelPinCode, data.pinCode.trim(), ""))
+            if (data.baggageAllowance.isNotBlank()) add(Triple(data.labelBaggage, data.baggageAllowance.trim(), ""))
         }
 
         val fieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -332,16 +350,27 @@ object TicketPdfGenerator {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textSize = 9.0f
         }
+        val passportTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_GRAY_DARK
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textSize = 8.6f
+            textAlign = Paint.Align.RIGHT
+        }
         val rowDividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_BORDER_LIGHT
             strokeWidth = 0.7f
         }
 
-        val valueColWidth = (MARGIN_RIGHT - col2X - 10f).toInt()
+        val fullValueColWidth = (MARGIN_RIGHT - col2X - 10f).toInt()
 
-        rows.forEachIndexed { index, (label, value) ->
+        rows.forEachIndexed { index, (label, value, passport) ->
+            val hasPassportSide = passport.isNotBlank()
+            val passportDisplay = if (hasPassportSide) "Passport: $passport" else ""
+            val passportWidth = if (hasPassportSide) passportTagPaint.measureText(passportDisplay) + 12f else 0f
+            val nameColWidth = maxOf(80, (fullValueColWidth - passportWidth).toInt())
+
             val layout = StaticLayout.Builder
-                .obtain(value, 0, value.length, valueTextPaint, valueColWidth)
+                .obtain(value, 0, value.length, valueTextPaint, nameColWidth)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setLineSpacing(3f, 1.1f)
                 .build()
@@ -353,6 +382,10 @@ object TicketPdfGenerator {
             canvas.translate(col2X, currentY + 9f)
             layout.draw(canvas)
             canvas.restore()
+
+            if (hasPassportSide) {
+                canvas.drawText(passportDisplay, MARGIN_RIGHT - 10f, currentY + 17.5f, passportTagPaint)
+            }
 
             currentY += rowHeight
             if (index < rows.lastIndex) {

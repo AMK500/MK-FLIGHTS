@@ -2,6 +2,11 @@ package com.mkflights.ticket
 
 import android.content.Context
 
+data class PassengerEntry(
+    val fullName: String = "",
+    val passportNumber: String = ""
+)
+
 data class TicketData(
     // Variable details (marked in green)
     val pnr: String = "70UKFL",
@@ -19,6 +24,9 @@ data class TicketData(
     val arrivalTime: String = "14:35",
     val fullName: String = "SALEH ABDALLA MOHAMED ABDALLA",
     val passportNumber: String = "A38231348",
+    val passengers: List<PassengerEntry> = listOf(
+        PassengerEntry("SALEH ABDALLA MOHAMED ABDALLA", "A38231348")
+    ),
     val eTicketNumber: String = "5142390831657",
     val bookingDate: String = "06 December 2026",
     val pinCode: String = "071031211622",
