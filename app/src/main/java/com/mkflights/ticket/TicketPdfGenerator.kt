@@ -325,8 +325,8 @@ object TicketPdfGenerator {
         val rows = buildList {
             if (activePassengers.size == 1) {
                 val p = activePassengers.first()
-                if (p.fullName.isNotBlank()) add(Triple(data.labelFullName, p.fullName.trim(), ""))
-                if (p.passportNumber.isNotBlank()) add(Triple(data.labelPassport, p.passportNumber.trim(), ""))
+                val label = if (p.passportNumber.isNotBlank()) "FULL NAME / PASSPORT" else data.labelFullName
+                add(Triple(label, p.fullName.trim(), p.passportNumber.trim()))
             } else {
                 activePassengers.forEachIndexed { idx, p ->
                     val label = "PASSENGER ${idx + 1}"
